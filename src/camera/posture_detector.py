@@ -1,136 +1,134 @@
-import cv2
-import math
-import numpy as np
-import mediapipe as mp
+"""Calibración y detección de señales a partir de landmarks de MediaPipe."""
+from math import hypot, isfinite
+from time import monotonic
+
+from src.camera.frame_capture import dibujar_marcas
+
 from src.utils.config import (
-    MAX_CALIB_FRAMES, 
-    DROP_THRESHOLD_RATIO, 
-    EAR_MULTIPLIER_THRESHOLD, 
-    CONSECUTIVE_FRAMES_FATIGUE, 
-    CABECEO_RATIO_FACTOR
+    CABECEO_RATIO_FACTOR,
+    DROP_THRESHOLD_RATIO,
+    EAR_MULTIPLIER_THRESHOLD,
+    EYE_CLOSURE_SECONDS,
+    HEAD_DROP_SECONDS,
+    MAX_CALIB_FRAMES,
+    MAX_FRAME_GAP_SECONDS,
+    POSTURE_SECONDS,
 )
 
+
 class PostureDetector:
-    def __init__(self, consecutive_frames_fatigue=CONSECUTIVE_FRAMES_FATIGUE, drop_threshold_ratio=DROP_THRESHOLD_RATIO):
-        self.consecutive_frames_fatigue = consecutive_frames_fatigue
-        self.drop_threshold_ratio = drop_threshold_ratio
-        
-        self.counter_eyes_closed = 0
+    LEFT_EYE = (33, 160, 158, 133, 153, 144)
+    RIGHT_EYE = (363, 385, 387, 263, 373, 380)
+
+    def __init__(
+        self,
+        eye_seconds=EYE_CLOSURE_SECONDS,
+        posture_seconds=POSTURE_SECONDS,
+        clock=monotonic,
+    ):
+        self.eye_seconds = eye_seconds
+        self.posture_seconds = posture_seconds
+        self.clock = clock
+        self.recalibrar()
+
+    def recalibrar(self):
         self.calibrated = False
-        
-        # Variables de calibración dinámica
-        self.base_shoulder_height = None
-        self.baseline_ears = []
-        self.ear_threshold = 0.21  
+        self.marcas = ()
+        self.postura_visible = False
+        self.rostro_visible = False
         self.calib_frames_count = 0
-        self.max_calib_frames = MAX_CALIB_FRAMES
-        
-        self.LEFT_EYE = [33, 160, 158, 133, 153, 144]
-        self.RIGHT_EYE = [363, 385, 387, 263, 373, 380]
+        self.base_shoulder_height = 0.0
+        self._umbrales_ojos = (0.0, 0.0)
+        self._aperturas_totales = [0.0, 0.0]
+        self._desde = {}
+        self._ultimo_fotograma = None
 
-    def _calculate_ear(self, landmarks, eye_indices, image_width, image_height):
-        try:
-            p = []
-            for idx in eye_indices:
-                lm = landmarks[idx]
-                p.append(np.array([lm.x * image_width, lm.y * image_height]))
-            v1 = np.linalg.norm(p[1] - p[5])
-            v2 = np.linalg.norm(p[2] - p[4])
-            h = np.linalg.norm(p[0] - p[3])
-            return (v1 + v2) / (2.0 * h)
-        except Exception:
-            return 0.35
+    @staticmethod
+    def _visible(landmark):
+        return (
+            isfinite(landmark.x) and isfinite(landmark.y)
+            and 0 <= landmark.x <= 1 and 0 <= landmark.y <= 1
+            and getattr(landmark, "visibility", 1.0) >= 0.5
+        )
 
-    def analizar_y_dibujar(self, frame, pose_result, face_result):
-        h, w, _ = frame.shape
-        alertas_detectadas = []
-        
-        pose_landmarks = pose_result.pose_landmarks[0] if pose_result and pose_result.pose_landmarks else None
-        face_landmarks = face_result.face_landmarks[0] if face_result and face_result.face_landmarks else None
+    @staticmethod
+    def _ear(landmarks, indices, width, height):
+        points = [(landmarks[i].x * width, landmarks[i].y * height) for i in indices]
+        if not all(isfinite(x) and isfinite(y) and 0 <= x <= width and 0 <= y <= height
+                   for x, y in points):
+            return None
 
-        # --- FASE DE CALIBRACIÓN DINÁMICA ---
-        if not self.calibrated:
-            if pose_landmarks and face_landmarks:
-                try:
-                    hombro_izq = pose_landmarks[11].y * h
-                    hombro_der = pose_landmarks[12].y * h
-                    shoulder_avg = (hombro_izq + hombro_der) / 2.0
-                    
-                    ear_izq = self._calculate_ear(face_landmarks, self.LEFT_EYE, w, h)
-                    ear_der = self._calculate_ear(face_landmarks, self.RIGHT_EYE, w, h)
-                    ear_prom = (ear_izq + ear_der) / 2.0
-                    
-                    if self.base_shoulder_height is None:
-                        self.base_shoulder_height = shoulder_avg
-                    else:
-                        self.base_shoulder_height = (self.base_shoulder_height * self.calib_frames_count + shoulder_avg) / (self.calib_frames_count + 1)
-                    
-                    self.baseline_ears.append(ear_prom)
-                    self.calib_frames_count += 1
-                    
-                    if self.calib_frames_count >= self.max_calib_frames:
-                        avg_open_ear = np.mean(self.baseline_ears)
-                        self.ear_threshold = avg_open_ear * EAR_MULTIPLIER_THRESHOLD  
-                        self.calibrated = True
-                except Exception:
-                    pass
+        def distance(i, j):
+            return hypot(points[i][0] - points[j][0], points[i][1] - points[j][1])
 
-        # 1. Espalda Curva
-        if pose_landmarks:
-            for lm in pose_landmarks:
-                cx, cy = int(lm.x * w), int(lm.y * h)
-                cv2.circle(frame, (cx, cy), 3, (0, 255, 0), -1)
-            
-            if self.calibrated and self.base_shoulder_height is not None:
-                hombro_izq = pose_landmarks[11].y * h
-                hombro_der = pose_landmarks[12].y * h
-                altura_actual = (hombro_izq + hombro_der) / 2.0
-                if altura_actual > (self.base_shoulder_height / self.drop_threshold_ratio):
-                    alertas_detectadas.append("ESPALDA_CURVA")
+        horizontal = distance(0, 3)
+        if horizontal < 1:
+            return None
+        return (distance(1, 5) + distance(2, 4)) / (2 * horizontal)
 
-        # 2. Ojos / Fatiga (EAR Dinámico)
-        if face_landmarks:
-            for lm in face_landmarks:
-                cx, cy = int(lm.x * w), int(lm.y * h)
-                cv2.circle(frame, (cx, cy), 1, (255, 0, 0), -1)
+    def _sostenida(self, tipo, condicion, segundos, ahora):
+        if not condicion:
+            self._desde.pop(tipo, None)
+            return False
+        return ahora - self._desde.setdefault(tipo, ahora) >= segundos
 
-            if self.calibrated:
-                try:
-                    ear_izq = self._calculate_ear(face_landmarks, self.LEFT_EYE, w, h)
-                    ear_der = self._calculate_ear(face_landmarks, self.RIGHT_EYE, w, h)
-                    ear_promedio = (ear_izq + ear_der) / 2.0
+    def analizar_y_dibujar(self, frame, pose_result, face_result, *, dibujar=True):
+        ahora = self.clock()
+        if (self._ultimo_fotograma is not None
+                and ahora - self._ultimo_fotograma > MAX_FRAME_GAP_SECONDS):
+            self._desde.clear()
+        self._ultimo_fotograma = ahora
 
-                    if ear_promedio < self.ear_threshold:
-                        self.counter_eyes_closed += 1
-                        if self.counter_eyes_closed >= self.consecutive_frames_fatigue:
-                            alertas_detectadas.append("DORMIDO_SOMNOLENCIA_CRITICA")
-                    else:
-                        self.counter_eyes_closed = 0
-                except Exception:
-                    pass
+        height, width = frame.shape[:2]
+        pose = pose_result.pose_landmarks[0] if pose_result and pose_result.pose_landmarks else []
+        face = face_result.face_landmarks[0] if face_result and face_result.face_landmarks else []
+        self.postura_visible = len(pose) > 12 and all(self._visible(pose[i]) for i in (11, 12))
+        aperturas = [self._ear(face, indices, width, height)
+                     for indices in (self.LEFT_EYE, self.RIGHT_EYE)] if len(face) > 387 else []
+        self.rostro_visible = bool(aperturas) and all(valor is not None for valor in aperturas)
+        hombros = (pose[11].y + pose[12].y) / 2 if self.postura_visible else None
 
-            # 3. Cabeceo
-            if pose_landmarks and self.calibrated:
-                try:
-                    nariz_y = pose_landmarks[0].y * h
-                    centro_hombros_y = (pose_landmarks[11].y * h + pose_landmarks[12].y * h) / 2.0
-                    if (centro_hombros_y - nariz_y) < (h * CABECEO_RATIO_FACTOR):
-                        alertas_detectadas.append("CABECEO_SOMNOLENCIA")
-                except Exception:
-                    pass
+        if not self.calibrated and hombros is not None and self.rostro_visible:
+            self.calib_frames_count += 1
+            self.base_shoulder_height += (hombros - self.base_shoulder_height) / self.calib_frames_count
+            for indice, apertura in enumerate(aperturas):
+                self._aperturas_totales[indice] += apertura
+            if self.calib_frames_count == MAX_CALIB_FRAMES:
+                self._umbrales_ojos = tuple(
+                    total / MAX_CALIB_FRAMES * EAR_MULTIPLIER_THRESHOLD
+                    for total in self._aperturas_totales
+                )
+                self.calibrated = True
 
-        # Texto de estado
+        alertas = []
         if self.calibrated:
-            estado_texto = f"Calibrado OK (Umbral: {self.ear_threshold:.2f}) ✅"
-            color_estado = (0, 255, 0)
-        else:
-            progreso = int((self.calib_frames_count / self.max_calib_frames) * 100)
-            estado_texto = f"Colocate frente a camara... {progreso}% ⏳"
-            color_estado = (0, 255, 255)
+            nariz_visible = self.postura_visible and self.rostro_visible and self._visible(pose[0])
+            ojos_cerrados = self.rostro_visible and all(
+                apertura < umbral for apertura, umbral in zip(aperturas, self._umbrales_ojos)
+            )
+            condiciones = (
+                ("ESPALDA_CURVA",
+                 hombros is not None and hombros > self.base_shoulder_height / DROP_THRESHOLD_RATIO,
+                 self.posture_seconds),
+                ("DORMIDO_SOMNOLENCIA_CRITICA",
+                 ojos_cerrados, self.eye_seconds),
+                ("CABECEO_SOMNOLENCIA",
+                 nariz_visible and hombros - pose[0].y < CABECEO_RATIO_FACTOR, HEAD_DROP_SECONDS),
+            )
+            alertas = [tipo for tipo, condicion, segundos in condiciones
+                       if self._sostenida(tipo, condicion, segundos, ahora)]
 
-        cv2.putText(frame, estado_texto, (30, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color_estado, 2)
-
-        if alertas_detectadas:
-            cv2.putText(frame, "ALERTA ACTIVADA", (30, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
-
-        return alertas_detectadas, self.calibrated, frame
+        marcas = []
+        if self.postura_visible:
+            for indice in (0, 11, 12):
+                punto = pose[indice]
+                if self._visible(punto):
+                    marcas.append(((int(punto.x * width), int(punto.y * height)), 4, (70, 255, 80)))
+        if self.rostro_visible:
+            for indice in self.LEFT_EYE + self.RIGHT_EYE:
+                punto = face[indice]
+                marcas.append(((int(punto.x * width), int(punto.y * height)), 2, (255, 190, 60)))
+        self.marcas = tuple(marcas)
+        if dibujar:
+            dibujar_marcas(frame, self.marcas)
+        return alertas, self.calibrated, frame

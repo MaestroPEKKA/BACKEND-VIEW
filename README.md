@@ -1,140 +1,68 @@
-# BACKEND-VIEW
+# BACKEND VIEW
 
-## Descripción del proyecto
+Sistema local de monitoreo de postura y señales visibles de somnolencia para personas que usan la computadora durante períodos prolongados. Usa la cámara para comparar la postura con una referencia personal, muestra alertas visuales y sonoras y registra episodios para ayudar a revisar hábitos frente a la pantalla.
 
-BACKEND-VIEW es un sistema desarrollado en Python que utiliza visión artificial para monitorear la postura corporal y detectar posibles señales de somnolencia en tiempo real.
+## Instalación en Windows
 
-El proyecto busca ayudar a identificar malas posturas y signos de fatiga mediante alertas visuales y sonoras, además de almacenar los resultados para su posterior análisis.
-
-## Tecnologías utilizadas
-
-- Python
-- OpenCV
-- MediaPipe
-- Streamlit
-- SQLite
-- NumPy
-- Pandas
-- Pygame
-
-## Funcionalidades desarrolladas
-
-Hasta el momento, el proyecto cuenta con las siguientes funcionalidades:
-
-1. Detección de postura corporal mediante cámara.
-2. Detección de posibles señales de somnolencia y cabeceo.
-3. Calibración inicial del sistema.
-4. Alertas visuales y sonoras.
-5. Interfaz gráfica desarrollada con Streamlit.
-6. Inicio y finalización de sesiones de monitoreo.
-7. Registro de alertas en una base de datos SQLite.
-8. Visualización de estadísticas y exportación de reportes CSV.
-
-## Mejoras realizadas
-
-### Interfaz y visualización
-
-Se mejoró la interfaz gráfica del sistema, incorporando indicadores visuales para mostrar el estado de la cámara, la postura corporal y las posibles señales de fatiga.
-
-### Registro de alertas y sesiones
-
-Se optimizó el almacenamiento de información, incorporando el seguimiento de episodios continuos para evitar registros duplicados y calcular su duración.
-
-También se realizaron mejoras en el historial de sesiones, la base de datos SQLite y la generación de reportes CSV.
-
-### Pruebas del sistema
-
-Se incorporaron pruebas automatizadas para verificar el registro de episodios y su almacenamiento.
-
-## Instalación
-
-Clonar el repositorio:
-
-```bash
-git clone https://github.com/MaestroPEKKA/BACKEND-VIEW.git
-```
-
-Entrar a la carpeta:
-
-```bash
-cd BACKEND-VIEW
-```
-
-Crear el entorno virtual:
-
-```bash
-python -m venv .venv
-```
-
-Activar el entorno en Windows:
+Usa **Python 3.12 de 64 bits**. Descomprime el ZIP en una carpeta donde puedas escribir y abre PowerShell en la carpeta que contiene `Main.py` y `requirements.txt`.
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run Main.py --server.address 127.0.0.1
 ```
 
-Instalar las dependencias:
+Abre [http://127.0.0.1:8501](http://127.0.0.1:8501). Los comandos invocan directamente el Python del entorno virtual y funcionan sin activar scripts de PowerShell.
 
-```bash
-pip install -r requirements.txt
-```
+En Linux, crea el entorno con `python3.12 -m venv .venv` y sustituye `.\.venv\Scripts\python.exe` por `./.venv/bin/python` en los otros dos comandos. La instalación, las pruebas y la carga de los modelos se verificaron en Linux con Python 3.12. La webcam y el audio físicos se prueban en el equipo de uso.
 
-## Ejecución
+Si actualizaste desde una versión anterior, ejecuta de nuevo el comando de instalación con el mismo Python que usas para iniciar Streamlit. Así se instala `cv2-enumerate-cameras`. Si el paquete falta o no puede cargarse, el panel inicia con **Ingresar índice manual**. Puedes abrir la webcam con su índice y reinstalar las dependencias para habilitar los nombres.
 
-Iniciar la aplicación:
+## Manual breve de usuario
 
-```bash
-python -m streamlit run Main.py
-```
+1. Desde la barra lateral, selecciona tu webcam por nombre en **Cámara**. Windows puede mostrar un dispositivo con más de un modo de conexión (DSHOW o MSMF). Pulsa **Actualizar lista de cámaras** después de conectar o desconectar un dispositivo. Si tu webcam no figura por nombre, elige **Ingresar índice manual** y prueba con **0**, **1** o **2**. El recordatorio de pausa usa minutos, con **0** para desactivarlo.
+2. Pulsa **Iniciar sesión**. Siéntate en tu posición habitual, mira al frente con los ojos abiertos y deja visibles los hombros y el rostro hasta completar la calibración.
+3. Durante el monitoreo, el panel muestra el video, el nombre de la cámara activa, el estado del seguimiento y las alertas. Para cambiar de webcam, elige otra en la barra lateral y pulsa **Cambiar cámara**. El sistema vuelve a calibrar con la nueva cámara y conserva el historial de la misma sesión. Si la nueva cámara está ocupada, el panel muestra el error y sigue usando la anterior. **Recalibrar** actualiza la referencia dentro de la misma sesión. Úsalo si mueves la cámara o cambias la altura del asiento.
+4. La alerta de cierre prolongado se activa tras **15 segundos continuos con ambos ojos cerrados**. La alerta de mala postura se activa tras **7 segundos continuos** fuera de la postura de referencia. Abrir los ojos, corregir la postura o perder la señal correspondiente reinicia ese contador. Los posibles cabeceos se muestran y se registran como un aviso aparte.
+5. Pulsa **Finalizar sesión**. En el historial, abre **Línea de tiempo**, selecciona la sesión y descarga su CSV. La otra pestaña permite ver el gráfico de incidencias y descargar el resumen general. SQLite y las copias de los resúmenes se guardan en `data/`.
+6. Para cerrar el servidor, vuelve a la terminal y pulsa **Ctrl+C** después de finalizar la sesión.
 
-Acceder desde el navegador:
+Si la cámara está ocupada, cierra aplicaciones que la usen y revisa el acceso a cámara para aplicaciones de escritorio en la configuración de Windows. Si el audio falla, el panel sigue mostrando las alertas visuales.
 
-[http://localhost:8501](http://localhost:8501)
+### Prueba rápida de la demostración
 
-Para iniciar el monitoreo, presionar el botón **Iniciar**. Para detener el análisis desde la ventana de OpenCV, presionar la tecla `q`.
+- Con la cámara conectada, configura el recordatorio a **1 minuto** y calibra en tu posición de referencia.
+- Baja los hombros y mantén el cambio durante 7 segundos para comprobar la alerta de postura. Vuelve a la posición de referencia. Sal del encuadre y comprueba los indicadores de seguimiento perdido.
+- Pulsa **Recalibrar**, completa de nuevo la referencia y finaliza desde el panel. Comprueba que el historial muestre el episodio y su duración. Descarga el CSV y vuelve a iniciar una sesión para comprobar que la cámara se liberó.
+- Para probar el manejo de errores, usa una cámara que esté ocupada, selecciona un índice inexistente o desconecta una cámara externa durante una sesión. El panel debe indicar el problema y permitir reintentar.
+
+## Arquitectura y decisiones de diseño
+
+| Módulo | Responsabilidad |
+|---|---|
+| `Main.py` y `src/ui/` | Streamlit muestra los controles, el último fotograma, las alertas y los reportes. El panel actualiza sus indicadores cada 250 ms. La imagen se envía como video JPEG continuo por una conexión local durante la sesión, con un objetivo de hasta 24 fotogramas por segundo. Ábrelo desde http://127.0.0.1:8501 en la PC conectada a la cámara. |
+| `src/camera/` | OpenCV captura y transforma los fotogramas. MediaPipe usa los modelos incluidos en modo video para seguir los puntos de referencia del rostro y el cuerpo entre fotogramas. Cambiar de cámara reinicia ese seguimiento. La captura y el análisis se ejecutan en hilos separados. El detector toma el fotograma más reciente y evita acumular una cola de imágenes. |
+| `src/camera/posture_detector.py` | Calibra altura de hombros y apertura ocular durante 30 fotogramas válidos. Aplica umbrales de duración con un reloj monotónico y reinicia la evidencia sostenida cuando pierde una señal. |
+| `src/data/` | SQLite conserva sesiones y episodios. El seguimiento agrupa una señal continua en un solo episodio. El tiempo del episodio se mide desde que aparece la alerta. |
+| `src/alerts/` | Pygame CE reproduce las alertas sonoras en la PC donde se ejecuta Python. Una falla del dispositivo de audio permite seguir con los avisos visuales. |
+
+cv2-enumerate-cameras permite elegir un dispositivo por el nombre que reporta el sistema y abrirlo con su modo de captura. NumPy es la base de los arreglos de imagen que manejan los modelos y OpenCV. Pandas convierte las consultas de SQLite en tablas y CSV. Altair dibuja la línea de tiempo. PyArrow permite que Streamlit serialice los datos de las tablas y gráficos. La aplicación usa la webcam de la PC donde se ejecuta Python y mantiene los fotogramas en memoria. Guarda las horas y duraciones de los eventos, sin grabar fotos ni video. Las reglas estiman cambios respecto a una referencia personal y las medidas de duración representan el tiempo durante el que estuvo activa cada alerta. Dos tipos de señal pueden coincidir.
 
 ## Pruebas automatizadas
 
-Ejecutar:
-
-```bash
-python -m unittest discover -s tests -v
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## Organización del equipo
-
-El proyecto se desarrolla mediante la colaboración de seis integrantes.
-
-- Integrantes 1, 2 y 3: desarrollo inicial del sistema y sus funcionalidades principales.
-- Integrante 4: mejoras en la interfaz y visualización del monitoreo.
-- Integrante 5: optimización del registro de alertas, episodios e historial de sesiones.
-- Integrante 6: validaciones, manejo de errores y pruebas de estabilidad.
-
-## Estado actual
-
-El proyecto se encuentra en su primer avance de desarrollo.
-
-Se han trabajado las funcionalidades principales de monitoreo, detección, alertas, interfaz gráfica y almacenamiento de información.
-
-Actualmente se continúa con la integración, validación y optimización del sistema para mejorar su funcionamiento y estabilidad.
-
-## Mejoras pendientes
-
-- Mejorar el control de conexión de la cámara.
-- Fortalecer el manejo de errores.
-- Garantizar el cierre seguro de sesiones.
-- Ampliar las pruebas automatizadas.
-- Optimizar el rendimiento y la estabilidad general.
+Las pruebas cubren la validación de cámara, el cierre de recursos, la persistencia, el cálculo del tiempo de alerta, la pérdida de seguimiento y el conteo de cabeceos. Usan fotogramas y dispositivos simulados para que se puedan ejecutar sin webcam.
 
 ## Autores
 
-Abdias Aminadab Argueta Argueta
+- Abdias Aminadab Argueta Argueta
+- Anderson Oziel Cruz Medina
+- Ailthon Aldahir Cruz Flores
+- Albert Josue Gomez Membreño
+- Robert Gabriel Perez Campos
+- Maria Fernanda Pérez Benitez
 
-Anderson Oziel Cruz MedinaAilthon Aldahir Cruz Flores
-
-Albert Josue Gomez Membreño
-
-Robert Gabriel Perez Campos
-
-Maria Fernanda Pérez Benitez
-
-Proyecto académico, 2026.
+Proyecto académico de Programación Computacional III.

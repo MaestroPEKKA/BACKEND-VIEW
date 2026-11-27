@@ -4,11 +4,13 @@ import cv2
 class CameraError(RuntimeError):
     """Problema controlable de acceso a webcam."""
 
-def abrir_camara(indice=1, directshow=True, capture_factory=None):
+def abrir_camara(indice=1, directshow=True, capture_factory=None, *, backend=None):
     if isinstance(indice, bool) or not isinstance(indice,int) or indice < 0:
         raise ValueError("CAMERA_INDEX debe ser un entero no negativo")
     factory=capture_factory or cv2.VideoCapture
-    cap=factory(indice,cv2.CAP_DSHOW) if directshow else factory(indice)
+    if backend is None:
+        backend = cv2.CAP_DSHOW if directshow else cv2.CAP_ANY
+    cap = factory(indice, backend) if backend != cv2.CAP_ANY else factory(indice)
     if cap is None or not cap.isOpened():
         if cap is not None:
             cap.release()
