@@ -17,6 +17,7 @@ from src.camera.frame_capture import FrameCapture
 from src.camera.posture_detector import PostureDetector
 from src.camera.preview_stream import PreviewStream
 from src.data.episode_tracker import EpisodeTracker
+from src.data.session_time import ConfigTiempo, TiempoSesion
 from src.utils.config import PANEL_INTERVAL_SECONDS
 from src.utils.resource_manager import cerrar_recursos, cerrar_sesion_con_episodios
 
@@ -43,17 +44,16 @@ class MonitorStatus:
     rostro_visible: bool = False
     error: str = ""
     aviso_audio: str = ""
-    aviso_pausa: int = 0
     camara: str = ""
     aviso_camara: str = ""
 
 
 class MonitorSession:
-    def __init__(self, db, indice, segundos_ojos, segundos_postura, pausa_minutos, audio):
+    def __init__(self, db, indice, segundos_ojos, segundos_postura, pausa_minutos, audio, *, config_tiempo=None):
         self.db = db
         self.indice = indice
         self.detector = PostureDetector(segundos_ojos, segundos_postura)
-        self.pausa_segundos = pausa_minutos * 60
+        self.tiempo = TiempoSesion(config_tiempo or ConfigTiempo(cada_pausa=pausa_minutos))
         self.audio = audio
         self._estado = MonitorStatus()
         self._ultimo_panel = monotonic()
@@ -174,6 +174,7 @@ class MonitorSession:
                     self._publicar(aviso_audio="Audio no disponible. Las alertas visuales siguen activas.")
 
             sesion_id = self.db.iniciar_sesion()
+            self.tiempo.iniciar()
             self._publicar(
                 fase="Activa", sesion_id=sesion_id, camara=etiqueta_camara(self.indice),
                 url_vista=stream.url if stream else "",
@@ -266,7 +267,6 @@ class MonitorSession:
                     if stream is None:
                         ok, imagen_jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
                         jpeg = imagen_jpeg.tobytes() if ok else None
-                    pausa = int((ahora - inicio) // self.pausa_segundos) if self.pausa_segundos else 0
                     self._publicar(
                         jpeg=jpeg,
                         alertas=tuple(alertas),
@@ -274,7 +274,6 @@ class MonitorSession:
                         calibrado=calibrado,
                         postura_visible=self.detector.postura_visible,
                         rostro_visible=self.detector.rostro_visible,
-                        aviso_pausa=pausa,
                     )
                     siguiente_vista = ahora + PANEL_INTERVAL_SECONDS
 
@@ -284,6 +283,7 @@ class MonitorSession:
             _LOG.exception("Falló el monitoreo")
             error = f"No se pudo continuar el monitoreo: {exc}"
         finally:
+            self.tiempo.finalizar()
             self._publicar(fase="Cerrando sesión")
             try:
                 if captura and not captura.cerrar():

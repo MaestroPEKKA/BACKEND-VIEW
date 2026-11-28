@@ -20,18 +20,24 @@ Si actualizaste desde una versión anterior, ejecuta de nuevo el comando de inst
 
 ## Manual breve de usuario
 
-1. Desde la barra lateral, selecciona tu webcam por nombre en **Cámara**. Windows puede mostrar un dispositivo con más de un modo de conexión (DSHOW o MSMF). Pulsa **Actualizar lista de cámaras** después de conectar o desconectar un dispositivo. Si tu webcam no figura por nombre, elige **Ingresar índice manual** y prueba con **0**, **1** o **2**. El recordatorio de pausa usa minutos, con **0** para desactivarlo.
+1. Desde la barra lateral, selecciona tu webcam por nombre en **Cámara**. Windows puede mostrar un dispositivo con más de un modo de conexión (DSHOW o MSMF). Pulsa **Actualizar lista de cámaras** después de conectar o desconectar un dispositivo. Si tu webcam no figura por nombre, elige **Ingresar índice manual** y prueba con **0**, **1** o **2**.
 2. Pulsa **Iniciar sesión**. Siéntate en tu posición habitual, mira al frente con los ojos abiertos y deja visibles los hombros y el rostro hasta completar la calibración.
 3. Durante el monitoreo, el panel muestra el video, el nombre de la cámara activa, el estado del seguimiento y las alertas. Para cambiar de webcam, elige otra en la barra lateral y pulsa **Cambiar cámara**. El sistema vuelve a calibrar con la nueva cámara y conserva el historial de la misma sesión. Si la nueva cámara está ocupada, el panel muestra el error y sigue usando la anterior. **Recalibrar** actualiza la referencia dentro de la misma sesión. Úsalo si mueves la cámara o cambias la altura del asiento.
 4. La alerta de cierre prolongado se activa tras **15 segundos continuos con ambos ojos cerrados**. La alerta de mala postura se activa tras **7 segundos continuos** fuera de la postura de referencia. Abrir los ojos, corregir la postura o perder la señal correspondiente reinicia ese contador. Los posibles cabeceos se muestran y se registran como un aviso aparte.
-5. Pulsa **Finalizar sesión**. En el historial, abre **Línea de tiempo**, selecciona la sesión y descarga su CSV. La otra pestaña permite ver el gráfico de incidencias y descargar el resumen general. SQLite y las copias de los resúmenes se guardan en `data/`.
+5. Pulsa **Finalizar sesión**. En **Estadísticas**, abre **Línea de tiempo**, selecciona la sesión y descarga su CSV. La otra pestaña permite ver el gráfico de incidencias y descargar el resumen general. SQLite y las copias de los resúmenes se guardan en `data/`.
 6. Para cerrar el servidor, vuelve a la terminal y pulsa **Ctrl+C** después de finalizar la sesión.
 
 Si la cámara está ocupada, cierra aplicaciones que la usen y revisa el acceso a cámara para aplicaciones de escritorio en la configuración de Windows. Si el audio falla, el panel sigue mostrando las alertas visuales.
 
+### Tiempo y descansos
+
+La barra lateral se retrae con la flecha superior y permite cambiar entre **Cámara**, **Estadísticas** y **Tiempo y descansos** durante la misma sesión. El apartado de tiempo muestra la duración total, el tiempo en pantalla estimado al descontar los descansos registrados y la cuenta regresiva del descanso actual. Los tiempos se mantienen hasta iniciar otra sesión dentro de la misma pestaña. El historial y las descargas de estadísticas se guardan como antes.
+
+Configura cada cuántos minutos empieza un descanso automático y cuánto dura. También puedes iniciarlo o terminarlo manualmente. Los recordatorios de agua y estiramiento tienen intervalos independientes. El valor **0** desactiva el intervalo correspondiente. Configura **desayuno**, **almuerzo** y **cena** con horas exactas en formato de 24 horas, según la hora local del equipo. Deja en blanco las comidas que quieras desactivar. Cada comida puede avisar una vez al día durante la misma sesión y se omite si la sesión empieza después de su hora. Los avisos aparecen en cualquier sección durante una sesión activa. La cámara sigue monitoreando si cambias de sección o registras un descanso.
+
 ### Prueba rápida de la demostración
 
-- Con la cámara conectada, configura el recordatorio a **1 minuto** y calibra en tu posición de referencia.
+- En **Tiempo y descansos**, programa un descanso automático cada **1 minuto**. En **Cámara**, inicia la sesión y calibra en tu posición de referencia.
 - Baja los hombros y mantén el cambio durante 7 segundos para comprobar la alerta de postura. Vuelve a la posición de referencia. Sal del encuadre y comprueba los indicadores de seguimiento perdido.
 - Pulsa **Recalibrar**, completa de nuevo la referencia y finaliza desde el panel. Comprueba que el historial muestre el episodio y su duración. Descarga el CSV y vuelve a iniciar una sesión para comprobar que la cámara se liberó.
 - Para probar el manejo de errores, usa una cámara que esté ocupada, selecciona un índice inexistente o desconecta una cámara externa durante una sesión. El panel debe indicar el problema y permitir reintentar.

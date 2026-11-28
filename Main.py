@@ -9,8 +9,10 @@ import streamlit as st
 
 from src.camera.camera_devices import listar_camaras
 from src.camera.monitor_session import MonitorSession
+from src.data.session_time import ConfigTiempo
 from src.data.storage import StorageManager
 from src.ui.monitor_panel import SIGNALS, mostrar_panel
+from src.ui.session_time_panel import configurar_tiempos, mostrar_recordatorios, mostrar_tiempos
 from src.utils.config import (
     CAMERA_INDEX, EYE_CLOSURE_SECONDS, MAX_CALIB_FRAMES, POSTURE_SECONDS, PANEL_INTERVAL_SECONDS,
 )
@@ -97,11 +99,20 @@ def mostrar_historial(db):
 
 
 @st.fragment(run_every=PANEL_INTERVAL_SECONDS)
-def mostrar_sesion(monitor):
+def actualizar_sesion(monitor, seccion):
     estado = monitor.estado()
     if estado.fase == "Finalizada":
         st.rerun()
 
+    tiempo = monitor.tiempo.estado()
+    mostrar_recordatorios(monitor.tiempo, tiempo)
+    if seccion == "Cámara":
+        mostrar_sesion(monitor, estado)
+    elif seccion == "Tiempo y descansos":
+        mostrar_tiempos(monitor.tiempo, tiempo)
+
+
+def mostrar_sesion(monitor, estado):
     cerrar, recalibrar, disponible = st.columns([1, 1, 2])
     if cerrar.button("Finalizar sesión", disabled=estado.fase == "Cerrando sesión", type="primary"):
         monitor.detener()
@@ -129,10 +140,6 @@ def mostrar_sesion(monitor):
     )
     if estado.aviso_audio:
         st.warning(estado.aviso_audio)
-    if estado.aviso_pausa > st.session_state.get("pausas_vistas", 0):
-        st.info("Es momento de hacer una pausa. Aparta la vista de la pantalla y cambia de posición.")
-        if st.button("Entendido", key="confirmar_pausa"):
-            st.session_state.pausas_vistas = estado.aviso_pausa
     if not estado.calibrado:
         st.progress(
             estado.calibrados / MAX_CALIB_FRAMES,
@@ -160,22 +167,48 @@ def seleccionar_camara():
     if not camaras:
         st.caption("No hay cámaras disponibles por nombre. Puedes elegir el índice manual.")
     opciones = [*camaras, "manual"]
+    previa = st.session_state.get("camara_preferida")
+    indice = opciones.index(previa) if previa in opciones else (0 if len(camaras) <= 1 else None)
     clave = st.selectbox(
-        "Cámara", opciones, index=0 if len(camaras) <= 1 else None,
+        "Cámara", opciones, index=indice,
         placeholder="Selecciona la webcam de tu computadora",
         format_func=lambda opcion: "Ingresar índice manual" if opcion == "manual" else camaras[opcion].etiqueta,
         key="camara_elegida",
     )
+    st.session_state.camara_preferida = clave
     if clave == "manual":
-        return st.number_input(
-            "Índice de cámara", min_value=0, value=CAMERA_INDEX, step=1,
+        camara = st.number_input(
+            "Índice de cámara", min_value=0,
+            value=st.session_state.get("indice_preferido", CAMERA_INDEX), step=1,
             help="Empieza con 0. Prueba 1 o 2 si se muestra la captura de otro dispositivo.",
+            key="indice_camara_manual",
         )
+        st.session_state.indice_preferido = camara
+        return camara
     return camaras.get(clave)
 
 
+def controles_camara(db, monitor, activo):
+    camara = seleccionar_camara()
+    if activo and st.button("Cambiar cámara", disabled=camara is None):
+        monitor.cambiar_camara(camara)
+    st.caption(f"Ojos cerrados · {EYE_CLOSURE_SECONDS} s continuos")
+    st.caption(f"Mala postura · {POSTURE_SECONDS} s continuos")
+    audio = st.checkbox("Alertas sonoras", value=st.session_state.get("audio_preferido", True),
+                        disabled=activo, key="audio_camara")
+    st.session_state.audio_preferido = audio
+    if st.button("Iniciar sesión", type="primary", disabled=activo or camara is None):
+        config = st.session_state.get("config_tiempo", ConfigTiempo())
+        monitor = MonitorSession(
+            db, camara, EYE_CLOSURE_SECONDS, POSTURE_SECONDS, config.cada_pausa, audio, config_tiempo=config
+        )
+        st.session_state.monitor = monitor
+        monitor.iniciar()
+        st.rerun()
+
+
 def main():
-    st.set_page_config(page_title="BACKEND VIEW", layout="wide")
+    st.set_page_config(page_title="BACKEND VIEW", layout="wide", initial_sidebar_state="expanded")
     st.title("BACKEND VIEW")
     st.caption("Monitoreo de postura y señales visibles de somnolencia con tu cámara.")
 
@@ -189,34 +222,34 @@ def main():
     estado = monitor.estado() if monitor else None
     activo = estado is not None and estado.fase != "Finalizada"
     with st.sidebar:
-        st.header("Configuración de sesión")
-        camara = seleccionar_camara()
-        if activo and st.button("Cambiar cámara", disabled=camara is None):
-            monitor.cambiar_camara(camara)
-        st.caption(f"Ojos cerrados · {EYE_CLOSURE_SECONDS} s continuos")
-        st.caption(f"Mala postura · {POSTURE_SECONDS} s continuos")
-        pausa = st.number_input(
-            "Recordatorio de pausa cada (min)", min_value=0, max_value=180, value=0, step=1,
-            disabled=activo, help="Usa 0 para desactivar los recordatorios.",
+        st.header("Secciones")
+        seccion = st.radio(
+            "Secciones", ("Cámara", "Estadísticas", "Tiempo y descansos"),
+            label_visibility="collapsed",
         )
-        audio = st.checkbox("Alertas sonoras", value=True, disabled=activo)
-        if st.button("Iniciar sesión", type="primary", disabled=activo or camara is None):
-            monitor = MonitorSession(db, camara, EYE_CLOSURE_SECONDS, POSTURE_SECONDS, pausa, audio)
-            st.session_state.monitor = monitor
-            st.session_state.pausas_vistas = 0
-            monitor.iniciar()
-            st.rerun()
+        if seccion == "Cámara":
+            st.divider()
+            controles_camara(db, monitor, activo)
+
+    if seccion in ("Cámara", "Tiempo y descansos"):
+        st.header(seccion)
 
     if activo:
-        mostrar_sesion(monitor)
-    else:
+        actualizar_sesion(monitor, seccion)
+    elif seccion == "Cámara":
         if estado and estado.error:
             st.error(estado.error)
         elif estado and estado.sesion_id:
             st.success(f"Sesión #{estado.sesion_id} finalizada.")
         else:
             st.info("Inicia una sesión para activar el monitoreo.")
+    elif seccion == "Tiempo y descansos":
+        mostrar_tiempos(estado=monitor.tiempo.estado() if monitor else None)
+
+    if seccion == "Estadísticas":
         mostrar_historial(db)
+    elif seccion == "Tiempo y descansos":
+        configurar_tiempos(monitor if activo else None)
 
 
 if __name__ == "__main__":
