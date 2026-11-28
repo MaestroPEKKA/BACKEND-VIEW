@@ -9,13 +9,14 @@ from time import monotonic
 import cv2
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
-from pygame import mixer
+from pygame import error as mixer_error, mixer
 
 from src.camera.camera_devices import abrir_dispositivo, etiqueta_camara
 from src.camera.camera_validator import CameraError
 from src.camera.frame_capture import FrameCapture
 from src.camera.posture_detector import PostureDetector
 from src.camera.preview_stream import PreviewStream
+from src.camera.reminder_audio import AudioRecordatorios
 from src.data.episode_tracker import EpisodeTracker
 from src.data.session_time import ConfigTiempo, TiempoSesion
 from src.utils.config import PANEL_INTERVAL_SECONDS
@@ -149,6 +150,7 @@ class MonitorSession:
 
         captura = stream = pose = face = sesion_id = None
         audio_disponible = False
+        sonidos = None
         tipo_anterior = None
         tracker = EpisodeTracker()
         error = ""
@@ -169,6 +171,7 @@ class MonitorSession:
                 try:
                     mixer.init()
                     audio_disponible = True
+                    sonidos = AudioRecordatorios(_SRC / "alerts")
                 except Exception:
                     _LOG.warning("No se pudo iniciar el audio", exc_info=True)
                     self._publicar(aviso_audio="Audio no disponible. Las alertas visuales siguen activas.")
@@ -261,6 +264,13 @@ class MonitorSession:
                             self._publicar(aviso_audio="Falló el sonido de alerta. Revisa la salida de audio.")
                             mixer.quit()
                             audio_disponible = False
+
+                if audio_disponible and sonidos is not None:
+                    try:
+                        sonidos.actualizar(self.tiempo, alarma_activa=tipo_anterior is not None)
+                    except (OSError, mixer_error):
+                        _LOG.warning("No se pudo reproducir el recordatorio", exc_info=True)
+                        self._publicar(aviso_audio="Falló un sonido de recordatorio. El aviso visual sigue activo.")
 
                 if ahora >= siguiente_vista:
                     jpeg = None

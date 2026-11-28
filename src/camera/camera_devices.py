@@ -1,4 +1,5 @@
 """Nombres e índices de los dispositivos de captura locales."""
+from collections import Counter
 from dataclasses import dataclass
 import logging
 import sys
@@ -25,8 +26,7 @@ class CameraDevice:
 
     @property
     def etiqueta(self):
-        backend = cv2.videoio_registry.getBackendName(self.backend)
-        return f"{self.nombre} · {backend} ({self.indice})"
+        return self.nombre
 
 
 def listar_camaras():
@@ -48,6 +48,21 @@ def listar_camaras():
         except (OSError, RuntimeError, cv2.error):
             continue
     return list(dispositivos.values())
+
+
+def etiquetas_dispositivos(dispositivos):
+    nombres = Counter(dispositivo.nombre for dispositivo in dispositivos)
+    nombres_backend = Counter((dispositivo.nombre, dispositivo.backend) for dispositivo in dispositivos)
+    etiquetas = {}
+    for dispositivo in dispositivos:
+        nombre = dispositivo.nombre
+        if nombres[nombre] > 1:
+            backend = cv2.videoio_registry.getBackendName(dispositivo.backend)
+            nombre = f"{nombre} · {backend}"
+            if nombres_backend[dispositivo.nombre, dispositivo.backend] > 1:
+                nombre = f"{nombre} · índice {dispositivo.indice}"
+        etiquetas[dispositivo.clave] = nombre
+    return etiquetas
 
 
 def abrir_dispositivo(seleccion):

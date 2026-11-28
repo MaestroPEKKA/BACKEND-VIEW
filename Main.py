@@ -7,7 +7,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from src.camera.camera_devices import listar_camaras
+from src.camera.camera_devices import etiquetas_dispositivos, listar_camaras
 from src.camera.monitor_session import MonitorSession
 from src.data.session_time import ConfigTiempo
 from src.data.storage import StorageManager
@@ -104,6 +104,8 @@ def actualizar_sesion(monitor, seccion):
     if estado.fase == "Finalizada":
         st.rerun()
 
+    if estado.aviso_audio:
+        st.warning(estado.aviso_audio)
     tiempo = monitor.tiempo.estado()
     mostrar_recordatorios(monitor.tiempo, tiempo)
     if seccion == "Cámara":
@@ -138,8 +140,6 @@ def mostrar_sesion(monitor, estado):
     mostrar_panel(
         estado.alertas, estado.calibrado, True, estado.postura_visible, estado.rostro_visible
     )
-    if estado.aviso_audio:
-        st.warning(estado.aviso_audio)
     if not estado.calibrado:
         st.progress(
             estado.calibrados / MAX_CALIB_FRAMES,
@@ -163,28 +163,31 @@ def seleccionar_camara():
     if refrescar or "camaras_disponibles" not in st.session_state:
         st.session_state.camaras_disponibles = listar_camaras()
 
-    camaras = {dispositivo.clave: dispositivo for dispositivo in st.session_state.camaras_disponibles}
-    if not camaras:
-        st.caption("No hay cámaras disponibles por nombre. Puedes elegir el índice manual.")
-    opciones = [*camaras, "manual"]
+    dispositivos = st.session_state.camaras_disponibles
+    if not dispositivos:
+        st.caption("El equipo no pudo leer los nombres de las cámaras.")
+        with st.expander("Selección manual de cámara", expanded=True):
+            indice = st.number_input(
+                "Índice de cámara", min_value=0,
+                value=st.session_state.get("indice_preferido", CAMERA_INDEX), step=1,
+                help="Empieza con 0. Prueba 1 o 2 si se muestra la captura de otro dispositivo.",
+                key="indice_camara_manual",
+            )
+        st.session_state.indice_preferido = indice
+        return indice
+
+    camaras = {dispositivo.clave: dispositivo for dispositivo in dispositivos}
+    etiquetas = etiquetas_dispositivos(dispositivos)
+    opciones = list(camaras)
     previa = st.session_state.get("camara_preferida")
-    indice = opciones.index(previa) if previa in opciones else (0 if len(camaras) <= 1 else None)
+    indice = opciones.index(previa) if previa in camaras else (0 if len(camaras) == 1 else None)
     clave = st.selectbox(
-        "Cámara", opciones, index=indice,
-        placeholder="Selecciona la webcam de tu computadora",
-        format_func=lambda opcion: "Ingresar índice manual" if opcion == "manual" else camaras[opcion].etiqueta,
+        "Dispositivo de cámara", opciones, index=indice,
+        placeholder="Selecciona una cámara por su nombre",
+        format_func=etiquetas.__getitem__,
         key="camara_elegida",
     )
     st.session_state.camara_preferida = clave
-    if clave == "manual":
-        camara = st.number_input(
-            "Índice de cámara", min_value=0,
-            value=st.session_state.get("indice_preferido", CAMERA_INDEX), step=1,
-            help="Empieza con 0. Prueba 1 o 2 si se muestra la captura de otro dispositivo.",
-            key="indice_camara_manual",
-        )
-        st.session_state.indice_preferido = camara
-        return camara
     return camaras.get(clave)
 
 

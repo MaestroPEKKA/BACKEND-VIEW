@@ -47,6 +47,7 @@ class TiempoSesion:
         self._recordatorios = {}
         self._comidas_avisadas = {}
         self._avisos = set()
+        self._sonidos_pendientes = {}
 
     def iniciar(self):
         with self._lock:
@@ -67,7 +68,7 @@ class TiempoSesion:
                 horas_anteriores = anterior.comidas()
                 for clave, hora in config.comidas().items():
                     if horas_anteriores[clave] != hora:
-                        self._avisos.discard(clave)
+                        self._quitar_aviso(clave)
                 if anterior.cada_pausa != config.cada_pausa:
                     self._pantalla_ultima_pausa = self._pantalla(ahora)
 
@@ -94,10 +95,26 @@ class TiempoSesion:
                     self._cerrar_pausa(ahora)
                 self._fin = ahora
                 self._avisos.clear()
+                self._sonidos_pendientes.clear()
 
     def confirmar(self, clave):
         with self._lock:
-            self._avisos.discard(clave)
+            self._quitar_aviso(clave)
+
+    def tomar_aviso_sonoro(self):
+        with self._lock:
+            clave = next(iter(self._sonidos_pendientes), None)
+            self._sonidos_pendientes.pop(clave, None)
+            return clave
+
+    def _avisar(self, clave, *, sonido=False):
+        self._avisos.add(clave)
+        if sonido:
+            self._sonidos_pendientes.setdefault(clave, None)
+
+    def _quitar_aviso(self, clave):
+        self._avisos.discard(clave)
+        self._sonidos_pendientes.pop(clave, None)
 
     def estado(self):
         with self._lock:
@@ -118,7 +135,7 @@ class TiempoSesion:
 
     def _programar_recordatorios(self, ahora, cambios):
         for clave, minutos in cambios.items():
-            self._avisos.discard(clave)
+            self._quitar_aviso(clave)
             if minutos:
                 self._recordatorios[clave] = ahora + minutos * 60
             else:
@@ -138,7 +155,7 @@ class TiempoSesion:
                 intervalo = self._config.recordatorios()[clave] * 60
                 saltos = int((ahora - siguiente) // intervalo) + 1
                 self._recordatorios[clave] = siguiente + saltos * intervalo
-                self._avisos.add(clave)
+                self._avisar(clave, sonido=clave == "agua")
 
     def _actualizar_comidas(self):
         ahora = self._hora_local()
@@ -147,7 +164,7 @@ class TiempoSesion:
         for clave, hora in self._config.comidas().items():
             if minuto == hora and self._comidas_avisadas.get(clave) != fecha:
                 self._comidas_avisadas[clave] = fecha
-                self._avisos.add(clave)
+                self._avisar(clave, sonido=True)
 
     def _pantalla(self, ahora):
         if self._inicio is None:
@@ -159,11 +176,11 @@ class TiempoSesion:
         self._inicio_pausa = ahora
         self._fin_pausa = ahora + self._config.duracion_pausa * 60
         self._avisos.discard("pausa_terminada")
-        self._avisos.add("pausa")
+        self._avisar("pausa", sonido=True)
 
     def _cerrar_pausa(self, ahora):
         self._descansado += ahora - self._inicio_pausa
         self._inicio_pausa = self._fin_pausa = None
         self._pantalla_ultima_pausa = self._pantalla(ahora)
-        self._avisos.discard("pausa")
+        self._quitar_aviso("pausa")
         self._avisos.add("pausa_terminada")
