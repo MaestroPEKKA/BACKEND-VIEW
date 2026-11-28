@@ -206,6 +206,7 @@ def controles_camara(db, monitor, activo):
             db, camara, EYE_CLOSURE_SECONDS, POSTURE_SECONDS, config.cada_pausa, audio, config_tiempo=config
         )
         st.session_state.monitor = monitor
+        st.session_state.recordatorios_emergentes = {}
         monitor.iniciar()
         st.rerun()
 

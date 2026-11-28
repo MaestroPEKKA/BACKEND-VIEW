@@ -18,7 +18,21 @@ _AVISOS = {
 }
 
 
+_EMERGENTES = {
+    "pausa": "¿Qué tal un descanso?",
+    "desayuno": "Es hora de comer · Desayuno",
+    "almuerzo": "Es hora de comer · Almuerzo",
+    "cena": "Es hora de comer · Cena",
+}
+
+
 def mostrar_recordatorios(tiempo, estado):
+    mostrados = st.session_state.setdefault("recordatorios_emergentes", {})
+    for clave, version in estado.eventos:
+        if clave in _EMERGENTES and mostrados.get(clave) != version:
+            st.toast(_EMERGENTES[clave])
+            mostrados[clave] = version
+
     for clave in estado.avisos:
         mensaje, accion = st.columns([4, 1], vertical_alignment="center")
         mensaje.info(_AVISOS[clave])

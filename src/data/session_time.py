@@ -33,6 +33,7 @@ class EstadoTiempo:
     restante_pausa: float | None
     hasta_pausa: float | None
     avisos: tuple[str, ...]
+    eventos: tuple[tuple[str, int], ...] = ()
 
 
 class TiempoSesion:
@@ -47,6 +48,7 @@ class TiempoSesion:
         self._recordatorios = {}
         self._comidas_avisadas = {}
         self._avisos = set()
+        self._versiones_aviso = {}
         self._sonidos_pendientes = {}
 
     def iniciar(self):
@@ -109,6 +111,7 @@ class TiempoSesion:
 
     def _avisar(self, clave, *, sonido=False):
         self._avisos.add(clave)
+        self._versiones_aviso[clave] = self._versiones_aviso.get(clave, 0) + 1
         if sonido:
             self._sonidos_pendientes.setdefault(clave, None)
 
@@ -131,6 +134,8 @@ class TiempoSesion:
             return EstadoTiempo(
                 activo, ahora - self._inicio if self._inicio is not None else 0, pantalla,
                 restante, hasta, tuple(sorted(self._avisos)),
+                tuple((clave, version) for clave, version in self._versiones_aviso.items()
+                      if clave in self._avisos),
             )
 
     def _programar_recordatorios(self, ahora, cambios):
@@ -183,4 +188,4 @@ class TiempoSesion:
         self._inicio_pausa = self._fin_pausa = None
         self._pantalla_ultima_pausa = self._pantalla(ahora)
         self._quitar_aviso("pausa")
-        self._avisos.add("pausa_terminada")
+        self._avisar("pausa_terminada")
