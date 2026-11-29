@@ -4,7 +4,7 @@ venv/
 env/
 ENV/
 .venv/
-/#crear el entorno.py
+
 
 # Archivos de caché de Python
 __pycache__/
