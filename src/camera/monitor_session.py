@@ -26,6 +26,7 @@ _CAMARA_EN_USO = Lock()
 _LOG = logging.getLogger(__name__)
 _SRC = Path(__file__).resolve().parents[1]
 _MAXIMO_SIN_PANEL = 15
+_MAXIMO_SIN_IMAGEN = 8
 _AUDIO = {
     "DORMIDO_SOMNOLENCIA_CRITICA": "weakup",
     "ESPALDA_CURVA": "advertencia",
@@ -103,7 +104,7 @@ class MonitorSession:
         return abrir_dispositivo(self.indice)
 
     def _esperar_imagen(self, captura):
-        limite = monotonic() + 8
+        limite = monotonic() + _MAXIMO_SIN_IMAGEN
         while not self._detener.is_set() and monotonic() < limite:
             if captura.siguiente(-1) is not None:
                 return True
@@ -127,15 +128,17 @@ class MonitorSession:
             raise
         return pose, face
 
-    def _probar_nueva_camara(self, seleccion):
+    def _probar_nueva_camara(self, seleccion, pendientes):
         nueva = FrameCapture(lambda: abrir_dispositivo(seleccion))
         try:
             if not self._esperar_imagen(nueva):
-                nueva.cerrar()
+                if not nueva.cerrar():
+                    pendientes.append(nueva)
                 return None
             pose, face = self._cargar_modelos()
-        except (OSError, RuntimeError, ValueError, cv2.error) as exc:
-            nueva.cerrar()
+        except Exception as exc:
+            if not nueva.cerrar():
+                pendientes.append(nueva)
             self._publicar(fase="Activa", aviso_camara=(
                 f"No se pudo cambiar a {etiqueta_camara(seleccion)}. "
                 f"Sigue activa la cámara anterior. {exc}"
@@ -153,6 +156,7 @@ class MonitorSession:
         sonidos = None
         tipo_anterior = None
         tracker = EpisodeTracker()
+        pendientes = []
         error = ""
         try:
             captura = FrameCapture(self._abrir_camara)
@@ -183,7 +187,7 @@ class MonitorSession:
                 url_vista=stream.url if stream else "",
             )
             inicio = monotonic()
-            siguiente_vista = inicio
+            siguiente_vista = ultima_imagen = inicio
             ultimo_timestamp = -1
             secuencia = -1
             while not self._detener.is_set():
@@ -192,18 +196,25 @@ class MonitorSession:
                     break
                 seleccion = self._tomar_cambio()
                 if seleccion is not None:
+                    pendientes[:] = [anterior for anterior in pendientes if anterior.viva]
+                    if pendientes:
+                        self._publicar(
+                            fase="Activa", aviso_camara="Espera a que el sistema libere la cámara anterior."
+                        )
+                        continue
                     if audio_disponible:
                         try:
                             mixer.music.stop()
                         except Exception:
                             _LOG.warning("No se pudo detener la alerta durante el cambio", exc_info=True)
                         tipo_anterior = None
-                    cambio = self._probar_nueva_camara(seleccion)
+                    cambio = self._probar_nueva_camara(seleccion, pendientes)
                     if cambio:
                         modelos_anteriores = (pose, face)
                         nueva, pose, face = cambio
                         if not captura.cerrar():
                             _LOG.warning("La cámara anterior tarda en detenerse")
+                            pendientes.append(captura)
                         if stream:
                             stream.publicar(None)
                         captura = nueva
@@ -216,7 +227,7 @@ class MonitorSession:
                             self.db.registrar_episodio(sesion_id, episodio)
                         self.detector.recalibrar()
                         self.indice = seleccion
-                        ahora = siguiente_vista = monotonic()
+                        ahora = siguiente_vista = ultima_imagen = monotonic()
                         self._publicar(
                             fase="Activa", camara=etiqueta_camara(seleccion), jpeg=None,
                             alertas=(), calibrados=0, calibrado=False,
@@ -230,9 +241,14 @@ class MonitorSession:
                     self.detector.recalibrar()
 
                 muestra = captura.siguiente(secuencia)
-                if muestra is None or self._detener.is_set():
+                if self._detener.is_set():
+                    break
+                if muestra is None:
+                    if monotonic() - ultima_imagen >= _MAXIMO_SIN_IMAGEN:
+                        raise CameraError("La cámara dejó de enviar imágenes. Revisa la conexión.")
                     continue
                 secuencia, capturado, frame = muestra
+                ultima_imagen = capturado
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 imagen = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 timestamp = max(ultimo_timestamp + 1, int((capturado - inicio) * 1000))
@@ -296,11 +312,15 @@ class MonitorSession:
             self.tiempo.finalizar()
             self._publicar(fase="Cerrando sesión")
             try:
+                errores = []
                 if captura and not captura.cerrar():
-                    _LOG.warning("La cámara tarda en detenerse")
+                    pendientes.append(captura)
                 if stream:
-                    stream.cerrar()
-                errores = cerrar_recursos(
+                    try:
+                        stream.cerrar()
+                    except Exception as exc:
+                        errores.append(f"vista previa: {exc}")
+                errores += cerrar_recursos(
                     detener_audio=mixer.quit if audio_disponible else None,
                     modelos=(pose, face), cerrar_ventanas=False
                 )
@@ -309,5 +329,13 @@ class MonitorSession:
                     _LOG.error("Problemas al cerrar la sesión: %s", errores)
                     error = " ".join(filter(None, (error, "Hubo un error al cerrar o exportar la sesión. Revisa la terminal.")))
             finally:
+                if any(anterior.viva for anterior in pendientes):
+                    _LOG.warning("El controlador de cámara todavía no ha devuelto el control")
+                    self._publicar(
+                        fase="Finalizada", jpeg=None, url_vista="",
+                        error=f"{error} El controlador de cámara sigue ocupado. Desconecta la cámara o reinicia la aplicación.".strip(),
+                    )
+                    for anterior in pendientes:
+                        anterior.cerrar(timeout=None)
                 _CAMARA_EN_USO.release()
                 self._publicar(fase="Finalizada", error=error, jpeg=None, url_vista="")

@@ -140,7 +140,7 @@ class SessionTests(unittest.TestCase):
             "src.camera.monitor_session.vision.PoseLandmarker.create_from_options", return_value=pose
         ), patch(
             "src.camera.monitor_session.vision.FaceLandmarker.create_from_options", return_value=face
-        ), patch("src.camera.monitor_session.PostureDetector") as detector:
+        ), patch("src.camera.monitor_session.mp.Image"), patch("src.camera.monitor_session.PostureDetector") as detector:
             detector.return_value.analizar_y_dibujar.side_effect = analizar
             db = StorageManager(Path(carpeta) / "prueba.db")
             monitor = MonitorSession(db, 0, 1.0, 1.5, 0, False)

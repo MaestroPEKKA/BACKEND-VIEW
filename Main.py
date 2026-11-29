@@ -12,6 +12,7 @@ from src.camera.monitor_session import MonitorSession
 from src.data.session_time import ConfigTiempo
 from src.data.storage import StorageManager
 from src.ui.monitor_panel import SIGNALS, mostrar_panel
+from src.ui.ocean_theme import aplicar_tema, mostrar_cabecera, mostrar_marca, mostrar_video
 from src.ui.session_time_panel import configurar_tiempos, mostrar_recordatorios, mostrar_tiempos
 from src.utils.config import (
     CAMERA_INDEX, EYE_CLOSURE_SECONDS, MAX_CALIB_FRAMES, POSTURE_SECONDS, PANEL_INTERVAL_SECONDS,
@@ -116,18 +117,20 @@ def actualizar_sesion(monitor, seccion):
 
 def mostrar_sesion(monitor, estado):
     cerrar, recalibrar, disponible = st.columns([1, 1, 2])
-    if cerrar.button("Finalizar sesión", disabled=estado.fase == "Cerrando sesión", type="primary"):
+    if cerrar.button(
+        "Finalizar sesión", disabled=estado.fase == "Cerrando sesión",
+        type="primary", key="finalizar_sesion",
+    ):
         monitor.detener()
     if recalibrar.button("Recalibrar", disabled=estado.fase != "Activa"):
         monitor.recalibrar()
     if estado.sesion_id:
         disponible.caption(f"Sesión #{estado.sesion_id} · {estado.fase}")
 
-    if estado.url_vista:
-        st.html(
-            f'<img src="{estado.url_vista}" alt="Vista previa de la cámara" '
-            'width="640" style="display:block;max-width:100%;height:auto;">'
-        )
+    url = estado.url_vista
+    if not url and estado.jpeg:
+        url = "data:image/jpeg;base64," + b64encode(estado.jpeg).decode("ascii")
+    mostrar_video(url, espera="Esperando la imagen de la cámara…")
 
     if estado.fase != "Activa":
         st.info(f"{estado.fase}…")
@@ -147,15 +150,6 @@ def mostrar_sesion(monitor, estado):
         )
     elif estado.alertas:
         st.warning(" · ".join(SIGNALS[tipo] for tipo in estado.alertas))
-    if not estado.url_vista:
-        if estado.jpeg:
-            jpeg = b64encode(estado.jpeg).decode("ascii")
-            st.html(
-                f'<img src="data:image/jpeg;base64,{jpeg}" alt="Vista previa de la cámara" '
-                'width="640" style="display:block;max-width:100%;height:auto;">'
-            )
-        else:
-            st.caption("Esperando la imagen de la cámara…")
 
 
 def seleccionar_camara():
@@ -213,8 +207,7 @@ def controles_camara(db, monitor, activo):
 
 def main():
     st.set_page_config(page_title="BACKEND VIEW", layout="wide", initial_sidebar_state="expanded")
-    st.title("BACKEND VIEW")
-    st.caption("Monitoreo de postura y señales visibles de somnolencia con tu cámara.")
+    aplicar_tema()
 
     try:
         db = get_storage()
@@ -226,33 +219,43 @@ def main():
     estado = monitor.estado() if monitor else None
     activo = estado is not None and estado.fase != "Finalizada"
     with st.sidebar:
-        st.header("Secciones")
+        mostrar_marca()
         seccion = st.radio(
             "Secciones", ("Cámara", "Estadísticas", "Tiempo y descansos"),
             label_visibility="collapsed",
         )
-        if seccion == "Cámara":
-            st.divider()
-            controles_camara(db, monitor, activo)
 
-    if seccion in ("Cámara", "Tiempo y descansos"):
-        st.header(seccion)
+    mostrar_cabecera(seccion)
 
-    if activo:
-        actualizar_sesion(monitor, seccion)
-    elif seccion == "Cámara":
-        if estado and estado.error:
-            st.error(estado.error)
-        elif estado and estado.sesion_id:
-            st.success(f"Sesión #{estado.sesion_id} finalizada.")
-        else:
-            st.info("Inicia una sesión para activar el monitoreo.")
-    elif seccion == "Tiempo y descansos":
-        mostrar_tiempos(estado=monitor.tiempo.estado() if monitor else None)
+    if seccion == "Cámara":
+        with st.container(key="camera_layout"):
+            vista, ajustes = st.columns([1.8, 1], gap="medium")
+            with ajustes, st.container(key="camera_controls"):
+                st.subheader("Control de cámara")
+                controles_camara(db, monitor, activo)
+            with vista, st.container(key="camera_preview"):
+                st.subheader("Visualización de cámara")
+                if activo:
+                    actualizar_sesion(monitor, seccion)
+                else:
+                    mostrar_video()
+                    if estado and estado.error:
+                        st.error(estado.error)
+                    elif estado and estado.sesion_id:
+                        st.success(f"Sesión #{estado.sesion_id} finalizada.")
+        return
 
     if seccion == "Estadísticas":
-        mostrar_historial(db)
-    elif seccion == "Tiempo y descansos":
+        with st.container(key="statistics_panel"):
+            if activo:
+                actualizar_sesion(monitor, seccion)
+            mostrar_historial(db)
+    else:
+        with st.container(key="time_panel"):
+            if activo:
+                actualizar_sesion(monitor, seccion)
+            else:
+                mostrar_tiempos(estado=monitor.tiempo.estado() if monitor else None)
         configurar_tiempos(monitor if activo else None)
 
 

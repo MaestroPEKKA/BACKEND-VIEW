@@ -1,0 +1,206 @@
+.stApp {
+    --ocean-line: #294b6c;
+    --ocean-card: linear-gradient(145deg, #142b45, #101d31);
+    --ocean-glow: #3ae1e3;
+    background: radial-gradient(ellipse at 22% 0%, #103953 0%, #0a1c34 42%, #080e19 85%) fixed;
+}
+
+[data-testid="stHeader"] {
+    background: #0b1729f2;
+    border-bottom: 1px solid #203851;
+    backdrop-filter: blur(12px);
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(170deg, #112942, #0b182d);
+    border-right: 1px solid #24435f;
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 1440px;
+    padding-top: 4.5rem;
+}
+
+.ocean-brand {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    margin-bottom: 1.2rem;
+    font-size: 1.06rem;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    color: #edf6ff;
+}
+
+.ocean-brand strong { color: #66ebef; }
+.ocean-mark {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #00adbd, #25539d);
+    box-shadow: 0 0 24px #37d9e549;
+    transform: rotate(-8deg);
+    color: #fff;
+}
+.ocean-mark::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin: -8px 8px 0 0;
+    background: currentColor;
+    border-radius: 2px;
+    box-shadow: 11px 0 #a4edf5, 0 11px #a4edf5, 11px 11px currentColor;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] { gap: .35rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    padding: .56rem .72rem;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 9px;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: #1a3855; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+    border-color: #36708c;
+    background: linear-gradient(105deg, #185770, #142f54);
+    box-shadow: inset 3px 0 0 #3ae1e3;
+}
+
+.ocean-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.5rem;
+    position: relative;
+    isolation: isolate;
+    padding: clamp(1.35rem, 4vw, 2.8rem);
+    min-height: 175px;
+    overflow: hidden;
+    background: linear-gradient(110deg, #0c4358, #164477 65%, #1a2b65);
+    border: 1px solid #286282;
+    border-radius: 19px;
+    box-shadow: 0 18px 55px #02071642;
+}
+.ocean-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: repeating-linear-gradient(#96e6ff15 0 1px, transparent 1px 27px),
+                repeating-linear-gradient(90deg, #96e6ff15 0 1px, transparent 1px 27px);
+    mask-image: linear-gradient(to right, transparent, #000);
+}
+.ocean-hero h1 {
+    color: #edf6ff;
+    margin: 0 0 .4rem;
+    padding: 0;
+    font-size: clamp(1.9rem, 4vw, 3rem);
+    line-height: 1.12;
+    letter-spacing: -.045em;
+}
+.ocean-hero h1 span { color: #6af3f1; }
+.ocean-hero p { margin: 0; color: #c2daef; max-width: 39rem; }
+.ocean-orbit {
+    display: grid;
+    place-items: center;
+    width: clamp(120px, 16vw, 215px);
+    aspect-ratio: 1.55;
+    margin-inline: 1rem;
+    border: 1px solid #87eaff79;
+    border-radius: 50%;
+    transform: rotate(-18deg);
+    box-shadow: 0 0 32px #4ec3f954;
+}
+.ocean-orbit::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 76%;
+    height: 76%;
+    border: 1px dashed #b8d8ff92;
+    border-radius: 50%;
+}
+.ocean-orbit::after {
+    content: "";
+    grid-area: 1 / 1;
+    width: 42%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #88cbff;
+    background: radial-gradient(circle, #93f2ff 0 4%, #3664a6 7% 30%, #172b62 72%);
+    box-shadow: 0 0 35px #5b83ff9c;
+}
+
+.st-key-camera_preview,
+.st-key-camera_controls,
+.st-key-statistics_panel,
+.st-key-time_panel,
+.st-key-config_tiempo_form,
+[data-testid="stForm"],
+[data-testid="stMetric"] {
+    background: var(--ocean-card);
+    border: 1px solid var(--ocean-line);
+    border-radius: 13px;
+}
+.st-key-camera_preview,
+.st-key-camera_controls,
+.st-key-statistics_panel,
+.st-key-time_panel { padding: clamp(.9rem, 2vw, 1.4rem); }
+[data-testid="stMetric"] {
+    padding: .85rem 1rem;
+    min-height: 6rem;
+    min-width: 0;
+    background: linear-gradient(135deg, #42e4eb, #496bf3) no-repeat 1rem 0 / 3.2rem 2px, var(--ocean-card);
+}
+[data-testid="stMetricLabel"] { color: #b8cfe6; }
+[data-testid="stMetricValue"] { font-size: clamp(1.05rem, 1.8vw, 1.5rem); }
+[data-testid="stMetricValue"] > div { white-space: normal; overflow-wrap: anywhere; }
+button[data-testid$="Button-primary"] {
+    background: linear-gradient(100deg, #09a9b8, #264fb5);
+    color: #fff;
+    border-color: #45d3ed;
+}
+.st-key-finalizar_sesion button[data-testid$="Button-primary"] {
+    background: linear-gradient(110deg, #71334a, #51274a);
+    border-color: #c26983;
+}
+button[data-testid$="Button-secondary"],
+[data-testid="stDownloadButton"] button {
+    background: #172d48;
+    border-color: #315574;
+}
+.ocean-camera {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: clamp(155px, 25vw, 340px);
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #15425b, #0a172e 78%);
+    border: 1px solid #346482;
+    border-radius: 12px;
+}
+.ocean-camera img {
+    width: 100%;
+    display: block;
+    max-height: 65vh;
+    object-fit: contain;
+    background-color: #060f20;
+}
+.ocean-camera-empty { padding: 1.2rem; text-align: center; color: #bfd7ed; }
+.ocean-camera-empty strong { display: block; color: #edf6ff; margin-bottom: .35rem; }
+
+@media (max-width: 850px) {
+    .st-key-camera_layout [data-testid="stHorizontalBlock"]:has(.st-key-camera_preview):has(.st-key-camera_controls) {
+        flex-direction: column;
+    }
+    .st-key-camera_layout [data-testid="stHorizontalBlock"]:has(.st-key-camera_preview):has(.st-key-camera_controls) > [data-testid="stColumn"] {
+        width: 100% !important;
+        flex: 1 1 auto !important;
+    }
+}
+@media (max-width: 520px) {
+    .ocean-hero { grid-template-columns: 1fr; min-height: 0; }
+    .ocean-orbit { display: none; }
+}

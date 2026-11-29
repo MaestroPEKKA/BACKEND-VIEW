@@ -36,10 +36,14 @@ class FrameCapture:
                 raise self._error
             return self._fotograma if self._secuencia != anterior else None
 
-    def cerrar(self):
+    @property
+    def viva(self):
+        return self._hilo.is_alive()
+
+    def cerrar(self, timeout=3):
         self._detener.set()
-        self._hilo.join(timeout=3)
-        return not self._hilo.is_alive()
+        self._hilo.join(timeout=timeout)
+        return not self.viva
 
     def _capturar(self):
         cap = None
@@ -76,5 +80,10 @@ class FrameCapture:
                 self._error = CameraError(str(exc))
                 self._cambio.notify_all()
         finally:
-            if cap is not None:
-                cap.release()
+            try:
+                if cap is not None:
+                    cap.release()
+            finally:
+                with self._cambio:
+                    self._fotograma = None
+                    self._cambio.notify_all()

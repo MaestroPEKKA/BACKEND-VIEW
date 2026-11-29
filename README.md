@@ -4,17 +4,17 @@ Sistema local de monitoreo de postura y señales visibles de somnolencia para pe
 
 ## Instalación en Windows
 
-Usa **Python 3.12 de 64 bits**. Descomprime el ZIP en una carpeta donde puedas escribir y abre PowerShell en la carpeta que contiene `Main.py` y `requirements.txt`.
+Para Windows, usa **Python 3.14 de 64 bits** con el archivo de dependencias del prototipo. Descomprime el ZIP en una carpeta donde puedas escribir y abre PowerShell en la carpeta que contiene `Main.py` y `requirements.txt`.
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run Main.py --server.address 127.0.0.1
+py -3.14 -m venv pekka
+.\pekka\Scripts\python.exe -m pip install -r requirements.txt
+.\pekka\Scripts\python.exe -m streamlit run Main.py --server.address 127.0.0.1
 ```
 
 Abre [http://127.0.0.1:8501](http://127.0.0.1:8501). Los comandos invocan directamente el Python del entorno virtual y funcionan sin activar scripts de PowerShell.
 
-En Linux, crea el entorno con `python3.12 -m venv .venv` y sustituye `.\.venv\Scripts\python.exe` por `./.venv/bin/python` en los otros dos comandos. La instalación, las pruebas y la carga de los modelos se verificaron en Linux con Python 3.12. La webcam y el audio físicos se prueban en el equipo de uso.
+El entorno virtual se crea en la computadora donde vas a ejecutar el proyecto. Si recibiste un entorno copiado desde otro equipo, conserva esa carpeta con otro nombre y crea un entorno nuevo con los comandos de arriba.
 
 Si actualizaste desde una versión anterior, ejecuta de nuevo el comando de instalación con el mismo Python que usas para iniciar Streamlit. Así se instala `cv2-enumerate-cameras`. Si el paquete falta o no puede cargarse, el panel ofrece **Selección manual de cámara**. Puedes abrir la webcam con su índice y reinstalar las dependencias para habilitar los nombres.
 
@@ -57,7 +57,7 @@ cv2-enumerate-cameras permite elegir un dispositivo por el nombre que reporta el
 ## Pruebas automatizadas
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\pekka\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 Las pruebas cubren la validación de cámara, el cierre de recursos, la persistencia, el cálculo del tiempo de alerta, la pérdida de seguimiento y el conteo de cabeceos. Usan fotogramas y dispositivos simulados para que se puedan ejecutar sin webcam.
@@ -70,5 +70,6 @@ Las pruebas cubren la validación de cámara, el cierre de recursos, la persiste
 - Albert Josue Gomez Membreño
 - Robert Gabriel Perez Campos
 - Maria Fernanda Pérez Benitez
+- Gerson Javier Fuentes Marquez 
 
 Proyecto académico de Programación Computacional III.

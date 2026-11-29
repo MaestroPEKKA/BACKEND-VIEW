@@ -2,6 +2,7 @@ from contextlib import ExitStack
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from threading import Event
 from time import monotonic, sleep
 from types import SimpleNamespace
 import unittest
@@ -12,6 +13,7 @@ import numpy as np
 
 from src.camera.camera_devices import CameraDevice, abrir_dispositivo, listar_camaras
 from src.camera.camera_validator import CameraError
+from src.camera.frame_capture import FrameCapture
 from src.camera.monitor_session import MonitorSession
 from src.data.storage import StorageManager
 
@@ -78,6 +80,7 @@ class CameraSwitchTests(unittest.TestCase):
                 modelo.detect_for_video.return_value = SimpleNamespace(pose_landmarks=[], face_landmarks=[])
         with ExitStack() as contextos:
             carpeta = contextos.enter_context(TemporaryDirectory())
+            contextos.enter_context(patch("src.camera.monitor_session.mp.Image"))
             contextos.enter_context(patch(
                 "src.camera.monitor_session.abrir_dispositivo", side_effect=[original, destino]
             ))
@@ -122,6 +125,50 @@ class CameraSwitchTests(unittest.TestCase):
 
     def test_cambio_fallido_conserva_la_camara_anterior(self):
         self.probar_cambio(destino_entrega_video=False)
+
+    def test_bloqueo_del_controlador_reserva_camara_hasta_que_se_libere(self):
+        frame = np.zeros((40, 60, 3), dtype=np.uint8)
+        bloqueada, desbloquear = Event(), Event()
+        cap = MagicMock()
+
+        def leer():
+            if not bloqueada.is_set():
+                bloqueada.set()
+                return True, frame
+            desbloquear.wait(5)
+            return True, frame
+
+        cap.read.side_effect = leer
+        cerrar_original = FrameCapture.cerrar
+
+        def cerrar_rapido(captura, timeout=0.05):
+            return cerrar_original(captura, timeout=timeout)
+
+        modelo = MagicMock()
+        modelo.detect_for_video.return_value = SimpleNamespace(pose_landmarks=[], face_landmarks=[])
+        with TemporaryDirectory() as carpeta, patch.object(FrameCapture, "cerrar", cerrar_rapido), patch(
+            "src.camera.monitor_session._MAXIMO_SIN_IMAGEN", 0.3
+        ), patch("src.camera.monitor_session.mp.Image"), patch(
+            "src.camera.monitor_session.abrir_dispositivo", return_value=cap
+        ), patch.object(MonitorSession, "_cargar_modelos", return_value=(modelo, modelo)):
+            db = StorageManager(Path(carpeta) / "prueba.db")
+            monitor = MonitorSession(db, 0, 15, 7, 0, False)
+            monitor.iniciar()
+            try:
+                estado = self.esperar_estado(monitor, lambda e: e.fase == "Finalizada")
+                self.assertIn("sigue ocupado", estado.error)
+                self.assertEqual(len(db.obtener_historial()), 1)
+                otra = MonitorSession(db, 0, 15, 7, 0, False)
+                otra.iniciar()
+                otra._hilo.join(2)
+                self.assertIn("otro monitoreo", otra.estado().error)
+                cap.release.assert_not_called()
+            finally:
+                desbloquear.set()
+                monitor.detener()
+                monitor._hilo.join(3)
+            cap.release.assert_called_once()
+            self.assertFalse(monitor._hilo.is_alive())
 
 
 if __name__ == "__main__":
