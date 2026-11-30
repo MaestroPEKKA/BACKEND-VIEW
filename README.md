@@ -64,12 +64,12 @@ Las pruebas cubren la validación de cámara, el cierre de recursos, la persiste
 
 ## Autores
 
-- Abdias Aminadab Argueta Argueta
-- Anderson Oziel Cruz Medina
-- Ailthon Aldahir Cruz Flores
-- Albert Josue Gomez Membreño
-- Robert Gabriel Perez Campos
-- Maria Fernanda Pérez Benitez
-- Gerson Javier Fuentes Marquez 
+- Abdias Aminadab Argueta Argueta - SMSS032725
+- Anderson Oziel Cruz Medina - SMSS032725
+- Ailthon Aldahir Cruz Flores - SMSS023625
+- Albert Josue Gomez Membreño - SMSS037825
+- Robert Gabriel Perez Campos - SMSS071825
+- Maria Fernanda Pérez Benitez - SMSS028725
+- Gerson Javier Fuentes Marquez - SMSS030725
 
 Proyecto académico de Programación Computacional III.
