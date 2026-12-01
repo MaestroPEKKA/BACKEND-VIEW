@@ -6,11 +6,19 @@ Sistema local de monitoreo de postura y señales visibles de somnolencia para pe
 
 Para Windows, usa **Python 3.14 de 64 bits** con el archivo de dependencias del prototipo. Descomprime el ZIP en una carpeta donde puedas escribir y abre PowerShell en la carpeta que contiene `Main.py` y `requirements.txt`.
 
-```powershell
+# En la powershell
+#Crear el entorno virtual
 py -3.14 -m venv pekka
+
+#Activar el entorno
+pekka\Scripts\activate.ps1
+
+#Instalar las librerias neesarias 
 .\pekka\Scripts\python.exe -m pip install -r requirements.txt
+
+#Ejecutar el programa
 .\pekka\Scripts\python.exe -m streamlit run Main.py --server.address 127.0.0.1
-```
+
 
 Abre [http://127.0.0.1:8501](http://127.0.0.1:8501). Los comandos invocan directamente el Python del entorno virtual y funcionan sin activar scripts de PowerShell.
 
@@ -34,6 +42,8 @@ Si la cámara está ocupada, cierra aplicaciones que la usen y revisa el acceso 
 La barra lateral se retrae con la flecha superior y permite cambiar entre **Cámara**, **Estadísticas** y **Tiempo y descansos** durante la misma sesión. El apartado de tiempo muestra la duración total, el tiempo en pantalla estimado al descontar los descansos registrados y la cuenta regresiva del descanso actual. Los tiempos se mantienen hasta iniciar otra sesión dentro de la misma pestaña. El historial y las descargas de estadísticas se guardan como antes.
 
 Configura cada cuántos minutos empieza un descanso automático y cuánto dura. También puedes iniciarlo o terminarlo manualmente. Los recordatorios de agua y estiramiento tienen intervalos independientes. El valor **0** desactiva el intervalo correspondiente. Configura **desayuno**, **almuerzo** y **cena** con horas exactas en formato de 24 horas, según la hora local del equipo. Deja en blanco las comidas que quieras desactivar. Cada comida puede avisar una vez al día durante la misma sesión y se omite si la sesión empieza después de su hora. Los avisos aparecen en cualquier sección durante una sesión activa. Al empezar un descanso o llegar la hora de una comida, aparece además una notificación breve en la esquina inferior derecha del panel. Con **Alertas sonoras** activadas, el inicio de un descanso reproduce uno de los dos audios de descanso, el aviso de agua usa su audio y las comidas usan un timbre breve. Cada sonido se reproduce una vez por aviso. **Entendido** descarta el aviso y corta su sonido si se está reproduciendo. Las alarmas de postura y somnolencia tienen prioridad. La cámara sigue monitoreando si cambias de sección o registras un descanso.
+
+Al terminar un descanso o el tiempo de una comida, aparece **Es hora de volver a la computadora** y suena un timbre si activaste **Alertas sonoras**. El aviso permanece hasta que pulses **Ya regresé**. Si vuelves antes de que termine un descanso, pulsa **Ya regresé del descanso**. En **Duración de cada comida (min)** puedes ajustar los 30 minutos predeterminados. El conteo de cada comida empieza a su hora programada y se muestra en **Tiempo y descansos**.
 
 ### Prueba rápida de la demostración
 
@@ -64,12 +74,11 @@ Las pruebas cubren la validación de cámara, el cierre de recursos, la persiste
 
 ## Autores
 
-- Abdias Aminadab Argueta Argueta - SMSS032725
-- Anderson Oziel Cruz Medina - SMSS032725
-- Ailthon Aldahir Cruz Flores - SMSS023625
-- Albert Josue Gomez Membreño - SMSS037825
-- Robert Gabriel Perez Campos - SMSS071825
-- Maria Fernanda Pérez Benitez - SMSS028725
-- Gerson Javier Fuentes Marquez - SMSS030725
+- Abdias Aminadab Argueta Argueta
+- Anderson Oziel Cruz Medina
+- Ailthon Aldahir Cruz Flores
+- Albert Josue Gomez Membreño
+- Robert Gabriel Perez Campos
+- Maria Fernanda Pérez Benitez
 
 Proyecto académico de Programación Computacional III.

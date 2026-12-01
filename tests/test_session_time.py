@@ -31,6 +31,11 @@ class TiempoSesionTests(unittest.TestCase):
         self.assertEqual((estado.sesion, estado.pantalla), (186, 66))
         self.assertEqual(estado.hasta_pausa, 54)
         self.assertEqual(estado.avisos, ("pausa_terminada",))
+        self.assertEqual(tiempo.tomar_aviso_sonoro(), "pausa_terminada")
+        self.assertIsNone(tiempo.tomar_aviso_sonoro())
+        self.assertEqual(tiempo.estado().avisos, ("pausa_terminada",))
+        tiempo.confirmar("pausa_terminada")
+        self.assertEqual(tiempo.estado().avisos, ())
 
     def test_descanso_manual_y_cierre_de_sesion_fijan_los_tiempos(self):
         tiempo = self.tiempo()
@@ -91,6 +96,42 @@ class TiempoSesionTests(unittest.TestCase):
         self.assertEqual(tiempo.estado().avisos, ("cena",))
         tiempo.finalizar()
         self.assertEqual(tiempo.estado().avisos, ())
+
+    def test_regreso_de_cada_comida_despues_de_su_duracion(self):
+        for comida, hora in (("desayuno", 7), ("almuerzo", 12), ("cena", 19)):
+            with self.subTest(comida=comida):
+                self.ahora = 10
+                self.reloj_local = datetime(2026, 11, 28, hora, 0, 5)
+                tiempo = self.tiempo(duracion_comida=2, **{comida: time(hora)})
+                tiempo.iniciar()
+                self.assertEqual(tiempo.estado().comidas_restantes, ((comida, 115),))
+                tiempo.confirmar(comida)
+                self.ahora = 124
+                self.assertEqual(tiempo.estado().avisos, ())
+                self.ahora = 125
+                estado = tiempo.estado()
+                regreso = f"{comida}_terminado"
+                self.assertEqual(estado.comidas_restantes, ())
+                self.assertEqual(estado.avisos, (regreso,))
+                self.assertEqual(tiempo.tomar_aviso_sonoro(), regreso)
+                self.ahora = 500
+                self.assertEqual(tiempo.estado().eventos, estado.eventos)
+                self.assertIsNone(tiempo.tomar_aviso_sonoro())
+                tiempo.confirmar(regreso)
+                self.assertEqual(tiempo.estado().avisos, ())
+
+    def test_regresos_simultaneos_se_confirman_por_separado(self):
+        self.reloj_local = datetime(2026, 11, 28, 12)
+        tiempo = self.tiempo(almuerzo=time(12), duracion_comida=1, duracion_pausa=1)
+        tiempo.iniciar()
+        tiempo.descansar()
+        self.ahora = 70
+        self.assertEqual(tiempo.estado().avisos, ("almuerzo_terminado", "pausa_terminada"))
+        tiempo.confirmar("almuerzo_terminado")
+        self.assertEqual(tiempo.estado().avisos, ("pausa_terminada",))
+        tiempo.finalizar()
+        self.assertEqual(tiempo.estado().avisos, ())
+        self.assertIsNone(tiempo.tomar_aviso_sonoro())
 
 
 if __name__ == "__main__":

@@ -1,5 +1,4 @@
 #crear el entorno
-
 python -m venv pekka
 
 #como activarlo desde la terminal de visual studio code

@@ -10,6 +10,10 @@ _ARCHIVOS = {
     "desayuno": ("Comida.wav",),
     "almuerzo": ("Comida.wav",),
     "cena": ("Comida.wav",),
+    "pausa_terminada": ("Regreso.wav",),
+    "desayuno_terminado": ("Regreso.wav",),
+    "almuerzo_terminado": ("Regreso.wav",),
+    "cena_terminado": ("Regreso.wav",),
 }
 
 

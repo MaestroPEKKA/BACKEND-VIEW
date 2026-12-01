@@ -9,7 +9,6 @@ from src.data.session_time import ConfigTiempo, EstadoTiempo
 
 _AVISOS = {
     "pausa": "Tu descanso está en curso. Puedes apartarte de la pantalla.",
-    "pausa_terminada": "Terminó el descanso.",
     "agua": "Recordatorio para tomar agua.",
     "estiramiento": "Recordatorio para levantarte o estirarte un momento.",
     "desayuno": "Es hora del desayuno.",
@@ -17,12 +16,19 @@ _AVISOS = {
     "cena": "Es hora de la cena.",
 }
 
+_REGRESOS = {
+    "pausa_terminada": "Terminó tu descanso. Es hora de volver a la computadora.",
+    "desayuno_terminado": "Terminó tu desayuno. Es hora de volver a la computadora.",
+    "almuerzo_terminado": "Terminó tu almuerzo. Es hora de volver a la computadora.",
+    "cena_terminado": "Terminó tu cena. Es hora de volver a la computadora.",
+}
 
 _EMERGENTES = {
     "pausa": "¿Qué tal un descanso?",
     "desayuno": "Es hora de comer · Desayuno",
     "almuerzo": "Es hora de comer · Almuerzo",
     "cena": "Es hora de comer · Cena",
+    **_REGRESOS,
 }
 
 
@@ -35,8 +41,15 @@ def mostrar_recordatorios(tiempo, estado):
 
     for clave in estado.avisos:
         mensaje, accion = st.columns([4, 1], vertical_alignment="center")
-        mensaje.info(_AVISOS[clave])
-        accion.button("Entendido", key=f"aviso_{clave}", on_click=tiempo.confirmar, args=(clave,))
+        regreso = clave in _REGRESOS
+        if regreso:
+            mensaje.warning(_REGRESOS[clave])
+        else:
+            mensaje.info(_AVISOS[clave])
+        accion.button(
+            "Ya regresé" if regreso else "Entendido",
+            key=f"aviso_{clave}", on_click=tiempo.confirmar, args=(clave,),
+        )
 
 
 def mostrar_tiempos(tiempo=None, estado=None):
@@ -51,10 +64,12 @@ def mostrar_tiempos(tiempo=None, estado=None):
         return
     if estado.hasta_pausa is not None:
         st.caption(f"Próximo descanso programado en {_hhmmss(ceil(estado.hasta_pausa))}.")
+    for comida, restante in estado.comidas_restantes:
+        st.caption(f"{comida.capitalize()} · tiempo restante {_hhmmss(ceil(restante))}.")
     if estado.restante_pausa is None:
         st.button("Iniciar descanso ahora", on_click=tiempo.descansar)
     else:
-        st.button("Terminar descanso", on_click=tiempo.terminar_pausa)
+        st.button("Ya regresé del descanso", on_click=tiempo.terminar_pausa)
 
 
 def configurar_tiempos(monitor):
@@ -71,6 +86,7 @@ def configurar_tiempos(monitor):
             estiramiento = st.number_input("Estirarse cada (min)", 0, 720, config.cada_estiramiento)
         st.caption("Usa 0 para desactivar un intervalo.")
         st.subheader("Horarios de comida")
+        duracion_comida = st.number_input("Duración de cada comida (min)", 1, 120, config.duracion_comida)
         campos = []
         for columna, (comida, hora) in zip(st.columns(3), config.comidas().items()):
             clave = f"hora_{comida}"
@@ -81,7 +97,8 @@ def configurar_tiempos(monitor):
             )
         st.caption(
             "Hora local del equipo (HH:MM). Deja en blanco las comidas que quieras desactivar. "
-            "Los avisos aparecen durante la sesión activa."
+            "La duración se aplica a las próximas comidas programadas. "
+            "Al terminar cada comida se te pedirá confirmar tu regreso."
         )
         if st.form_submit_button("Guardar configuración"):
             try:
@@ -89,7 +106,10 @@ def configurar_tiempos(monitor):
             except ValueError:
                 st.error("Escribe una hora válida en formato de 24 horas, por ejemplo 12:37.")
                 return
-            nueva = ConfigTiempo(cada_pausa, duracion, agua, estiramiento, desayuno, almuerzo, cena)
+            nueva = ConfigTiempo(
+                cada_pausa, duracion, agua, estiramiento, desayuno, almuerzo, cena,
+                duracion_comida=duracion_comida,
+            )
             st.session_state.config_tiempo = nueva
             if monitor:
                 monitor.tiempo.configurar(nueva)

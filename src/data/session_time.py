@@ -14,6 +14,7 @@ class ConfigTiempo:
     desayuno: time | None = None
     almuerzo: time | None = None
     cena: time | None = None
+    duracion_comida: int = 30
 
     def recordatorios(self):
         return {
@@ -34,6 +35,7 @@ class EstadoTiempo:
     hasta_pausa: float | None
     avisos: tuple[str, ...]
     eventos: tuple[tuple[str, int], ...] = ()
+    comidas_restantes: tuple[tuple[str, float], ...] = ()
 
 
 class TiempoSesion:
@@ -47,6 +49,7 @@ class TiempoSesion:
         self._descansado = self._pantalla_ultima_pausa = 0
         self._recordatorios = {}
         self._comidas_avisadas = {}
+        self._fin_comidas = {}
         self._avisos = set()
         self._versiones_aviso = {}
         self._sonidos_pendientes = {}
@@ -96,6 +99,7 @@ class TiempoSesion:
                 if self._inicio_pausa is not None:
                     self._cerrar_pausa(ahora)
                 self._fin = ahora
+                self._fin_comidas.clear()
                 self._avisos.clear()
                 self._sonidos_pendientes.clear()
 
@@ -124,8 +128,6 @@ class TiempoSesion:
             ahora = self._clock() if self._fin is None else self._fin
             self._actualizar(ahora)
             activo = self._inicio is not None and self._fin is None
-            if activo:
-                self._actualizar_comidas()
             pantalla = self._pantalla(ahora)
             restante = self._fin_pausa - ahora if self._fin_pausa is not None else None
             hasta = None
@@ -136,6 +138,7 @@ class TiempoSesion:
                 restante, hasta, tuple(sorted(self._avisos)),
                 tuple((clave, version) for clave, version in self._versiones_aviso.items()
                       if clave in self._avisos),
+                tuple((clave, fin - ahora) for clave, fin in self._fin_comidas.items()),
             )
 
     def _programar_recordatorios(self, ahora, cambios):
@@ -151,6 +154,7 @@ class TiempoSesion:
             return
         if self._fin_pausa is not None and ahora >= self._fin_pausa:
             self._cerrar_pausa(self._fin_pausa)
+            self._avisar("pausa_terminada", sonido=True)
         cada_pausa = self._config.cada_pausa * 60
         if self._inicio_pausa is None and cada_pausa:
             if self._pantalla(ahora) - self._pantalla_ultima_pausa >= cada_pausa:
@@ -161,14 +165,23 @@ class TiempoSesion:
                 saltos = int((ahora - siguiente) // intervalo) + 1
                 self._recordatorios[clave] = siguiente + saltos * intervalo
                 self._avisar(clave, sonido=clave == "agua")
+        self._actualizar_comidas(ahora)
 
-    def _actualizar_comidas(self):
-        ahora = self._hora_local()
-        fecha = ahora.date()
-        minuto = ahora.time().replace(second=0, microsecond=0)
+    def _actualizar_comidas(self, ahora):
+        for clave, fin in tuple(self._fin_comidas.items()):
+            if ahora >= fin:
+                del self._fin_comidas[clave]
+                self._quitar_aviso(clave)
+                self._avisar(f"{clave}_terminado", sonido=True)
+
+        local = self._hora_local()
+        fecha = local.date()
+        minuto = local.time().replace(second=0, microsecond=0)
         for clave, hora in self._config.comidas().items():
             if minuto == hora and self._comidas_avisadas.get(clave) != fecha:
                 self._comidas_avisadas[clave] = fecha
+                transcurrido = local.second + local.microsecond / 1_000_000
+                self._fin_comidas[clave] = ahora + self._config.duracion_comida * 60 - transcurrido
                 self._avisar(clave, sonido=True)
 
     def _pantalla(self, ahora):
@@ -180,7 +193,6 @@ class TiempoSesion:
     def _abrir_pausa(self, ahora):
         self._inicio_pausa = ahora
         self._fin_pausa = ahora + self._config.duracion_pausa * 60
-        self._avisos.discard("pausa_terminada")
         self._avisar("pausa", sonido=True)
 
     def _cerrar_pausa(self, ahora):
@@ -188,4 +200,3 @@ class TiempoSesion:
         self._inicio_pausa = self._fin_pausa = None
         self._pantalla_ultima_pausa = self._pantalla(ahora)
         self._quitar_aviso("pausa")
-        self._avisar("pausa_terminada")
