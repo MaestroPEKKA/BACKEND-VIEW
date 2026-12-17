@@ -80,5 +80,6 @@ Las pruebas cubren la validación de cámara, el cierre de recursos, la persiste
 - Albert Josue Gomez Membreño
 - Robert Gabriel Perez Campos
 - Maria Fernanda Pérez Benitez
+- Gerson Javier Fuentes Márquez
 
 Proyecto académico de Programación Computacional III.
